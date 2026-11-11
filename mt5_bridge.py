@@ -133,6 +133,10 @@ def build_order(signal, fp):
     if info is None or tick is None:
         raise ValueError("No quote/metadata for " + symbol)
     kind = str(signal.get("order_type", signal.get("type", "market"))).lower()
+    if kind in ("limit", "pending_limit"):
+        kind = "buy_limit" if side == "BUY" else "sell_limit"
+    elif kind in ("stop", "pending_stop"):
+        kind = "buy_stop" if side == "BUY" else "sell_stop"
     market = kind in ("market", "instant", "0", "")
     entry = (float(tick.ask) if side == "BUY" else float(tick.bid)) if market else pick(signal, "entry", "entry_price")
     stop = pick(signal, "sl", "stop_loss", "stopLoss")
@@ -148,9 +152,14 @@ def build_order(signal, fp):
     comment = "UTFX-" + fp[:16]
     req = {"symbol": symbol, "volume": volume_for(symbol, side, entry, stop),
            "sl": stop, "tp": target, "deviation": 20, "magic": MAGIC,
-           "comment": comment, "type_time": mt5.ORDER_TIME_GTC,
-           "type_filling": info.filling_mode}
+           "comment": comment, "type_time": mt5.ORDER_TIME_GTC}
     if market:
+        if info.filling_mode & mt5.SYMBOL_FILLING_FOK:
+            req["type_filling"] = mt5.ORDER_FILLING_FOK
+        elif info.filling_mode & mt5.SYMBOL_FILLING_IOC:
+            req["type_filling"] = mt5.ORDER_FILLING_IOC
+        else:
+            req["type_filling"] = mt5.ORDER_FILLING_RETURN
         req.update({"action": mt5.TRADE_ACTION_DEAL,
                     "type": mt5.ORDER_TYPE_BUY if side == "BUY" else mt5.ORDER_TYPE_SELL,
                     "price": entry})
@@ -161,7 +170,8 @@ def build_order(signal, fp):
             raise ValueError("Unsupported order_type " + kind)
         if (kind.startswith("buy") and side != "BUY") or (kind.startswith("sell") and side != "SELL"):
             raise ValueError("Pending order type conflicts with side")
-        req.update({"action": mt5.TRADE_ACTION_PENDING, "type": pending[kind], "price": entry})
+        req.update({"action": mt5.TRADE_ACTION_PENDING, "type": pending[kind],
+                    "price": entry, "type_filling": mt5.ORDER_FILLING_RETURN})
     return req
 
 
