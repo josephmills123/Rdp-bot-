@@ -181,10 +181,10 @@ def handle(signal):
             return
         if not EXECUTE:
             log.info("Validated signal only; order execution disabled: %s", fp[:12])
-            record(fp, req["symbol"], "validated_not_sent", "ALLOW_DEMO_TRADING=false")
+            # Leave unrecorded so a later explicitly enabled demo run can process it.
             return
         check = mt5.order_check(req)
-        if check is None or check.retcode != mt5.TRADE_RETCODE_DONE:
+        if check is None or check.retcode != 0:
             raise RuntimeError("order_check rejected: " + str(check))
         result = mt5.order_send(req)
         accepted = (mt5.TRADE_RETCODE_DONE, mt5.TRADE_RETCODE_PLACED,
