@@ -81,11 +81,16 @@ jobs:
           Restart-Service TermService -Force
           Write-Host "RDP enabled with NLA and restricted to Tailscale addresses. Password not printed."
 
+      - name: Set up supported Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Install Python dependencies
         shell: pwsh
         run: |
-          py -3 -m pip install --upgrade pip
-          py -3 -m pip install -r requirements.txt
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
 
       - name: Install MetaTrader 5 terminal
         shell: pwsh
@@ -105,8 +110,8 @@ jobs:
       - name: Compile and run bridge (validation only)
         shell: pwsh
         run: |
-          py -3 -m py_compile mt5_bridge.py
-          py -3 mt5_bridge.py
+          python -m py_compile mt5_bridge.py
+          python mt5_bridge.py
         timeout-minutes: 330
 
       - name: Upload bridge journal
