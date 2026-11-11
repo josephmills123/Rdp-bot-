@@ -46,7 +46,7 @@ def get_signals():
     headers = {"Accept": "application/json", "User-Agent": "UT-FX-MT5-Bridge/1.0"}
     key = os.getenv("SIGNALS_ACCESS_KEY", "").strip()
     if key:
-        headers[os.getenv("SIGNALS_AUTH_HEADER", "X-Bridge-Key")] = key
+        headers[os.getenv("SIGNALS_AUTH_HEADER", "X-Job-Secret")] = key
     response = requests.get(required("SIGNALS_URL"), headers=headers, timeout=25)
     response.raise_for_status()
     payload = response.json()
@@ -133,12 +133,25 @@ def build_order(signal, fp):
     if info is None or tick is None:
         raise ValueError("No quote/metadata for " + symbol)
     kind = str(signal.get("order_type", signal.get("type", "market"))).lower()
+    if kind in ("market_buy", "market_sell"):
+        if kind != "market_" + side.lower():
+            raise ValueError("Market order type conflicts with signal direction")
+        kind = "market"
     if kind in ("limit", "pending_limit"):
         kind = "buy_limit" if side == "BUY" else "sell_limit"
     elif kind in ("stop", "pending_stop"):
         kind = "buy_stop" if side == "BUY" else "sell_stop"
     market = kind in ("market", "instant", "0", "")
-    entry = (float(tick.ask) if side == "BUY" else float(tick.bid)) if market else pick(signal, "entry", "entry_price")
+    live_entry = float(tick.ask) if side == "BUY" else float(tick.bid)
+    planned_entry = pick(signal, "entry", "entry_price") if market else None
+    if market:
+        max_deviation = float(os.getenv("MAX_ENTRY_DEVIATION_POINTS", "100"))
+        deviation_points = abs(live_entry - planned_entry) / float(info.point)
+        if max_deviation > 0 and deviation_points > max_deviation:
+            raise ValueError(f"Live price moved {deviation_points:.1f} points from signal entry")
+        entry = live_entry
+    else:
+        entry = planned_entry
     stop = pick(signal, "sl", "stop_loss", "stopLoss")
     target = pick(signal, "tp1", "take_profit", "tp", "target")
     if side == "BUY" and not stop < entry < target:
