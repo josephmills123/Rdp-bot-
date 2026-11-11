@@ -13,8 +13,8 @@ A Windows GitHub Actions runner installs MetaTrader 5, authenticates to a broker
 
 ## GitHub Actions repository secrets
 
-Required: MT5_LOGIN, MT5_PASSWORD, MT5_SERVER, SIGNALS_URL.
-Optional: SIGNALS_ACCESS_KEY, SIGNALS_AUTH_HEADER (default X-Bridge-Key), MT5_TERMINAL_PATH, MT5_SYMBOL_MAP (JSON), RDP_PASSWORD, TAILSCALE_AUTHKEY.
+Required: MT5_LOGIN, MT5_PASSWORD, MT5_SERVER, SIGNALS_URL, SIGNALS_ACCESS_KEY.
+Set SIGNALS_URL to your Render bot URL plus /internal/mt5-signals. Set SIGNALS_ACCESS_KEY to the same value as the bot Render service's existing JOB_SECRET. The default request header is X-Job-Secret. Optional: SIGNALS_AUTH_HEADER, MT5_TERMINAL_PATH, MT5_SYMBOL_MAP (JSON), RDP_PASSWORD, TAILSCALE_AUTHKEY.
 
 Never commit credentials or paste them into workflow files. Configure them under repository Settings → Secrets and variables → Actions.
 
@@ -22,7 +22,7 @@ Never commit credentials or paste them into workflow files. Configure them under
 
 The endpoint must return a JSON array or an object with signals, data or results. A single signal object is accepted too. Fields: symbol/instrument; side/direction/action = BUY or SELL; sl/stop_loss; tp1/take_profit/tp/target. Market orders use the current MT5 quote. Pending orders additionally need entry/entry_price and order_type = buy_limit, sell_limit, buy_stop or sell_stop. An id or signal_id is recommended for stable deduplication.
 
-The actual UT FX AI endpoint and its exact response schema still need to be verified. Do not enable demo execution until the payload has been matched to the parser and a validation-only run succeeds.
+The paired Aurora Trade Telegram Bot change adds an authenticated read-only /internal/mt5-signals feed over its existing aurora_bot_signals table. Merge PR #23 and redeploy the Render bot before starting this bridge. The feed returns only active validated setups. Do not enable demo execution until both changes are deployed and a validation-only run succeeds.
 
 ## Workflow
 
