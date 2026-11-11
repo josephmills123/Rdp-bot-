@@ -244,6 +244,10 @@ def main():
              account.login, account.server, account.balance, account.currency)
     log.info("Bridge active: poll=%ss risk=%.3f%% order_execution=%s", POLL, RISK, EXECUTE)
     try:
+        if not os.getenv("SIGNALS_URL", "").strip():
+            log.warning("SIGNALS_URL not configured yet; MT5 demo login verified. Keeping RDP/Tailscale session available without signal polling.")
+            while True:
+                time.sleep(60)
         while True:
             try:
                 for item in get_signals():
